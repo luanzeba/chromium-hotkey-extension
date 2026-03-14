@@ -1,6 +1,6 @@
 # Chromium Hotkey Extension
 
-A Manifest V3 extension that copies the active tab URL (plain or Markdown) and duplicates tabs with keyboard shortcuts.
+A Manifest V3 extension that copies the active tab URL (plain or Markdown), duplicates tabs, and cycles through recently visited tabs with keyboard shortcuts.
 
 ## Default shortcuts
 
@@ -13,9 +13,13 @@ A Manifest V3 extension that copies the active tab URL (plain or Markdown) and d
 - **Duplicate current tab**
   - macOS: `Command + D`
   - Windows/Linux: `Ctrl + D`
+- **Toggle/cycle recent tabs (last 10)**
+  - macOS: `Command + Shift + Y`
+  - Windows/Linux: `Ctrl + Shift + Y`
 
 > Shortcut defaults are only applied on install. If this extension was already installed, update shortcuts in `chrome://extensions/shortcuts`.
 > On some Chromium builds, `Cmd/Ctrl + D` may be reserved by “Bookmark this tab/page”, so remap it in the shortcuts page if needed.
+> `Ctrl + Tab` is often browser-reserved; if your Chromium build doesn't allow assigning it, keep the default `Cmd/Ctrl + Shift + Y` or pick another shortcut in the shortcuts page.
 
 ## Markdown behavior
 
@@ -24,6 +28,13 @@ A Manifest V3 extension that copies the active tab URL (plain or Markdown) and d
 - GitHub code blob pages (branch/tag/commit refs): `[path/after/ref#Lx](full-url)`
   - Example (commit + line): `[app/controllers/application_controller/application_layout_features.rb#L23](https://github.com/github/github/blob/d7ae0fc0fff82fa669ca96e7737cc773ce3a3ac6/app/controllers/application_controller/application_layout_features.rb#L23)`
   - Example (master): `[app/controllers/application_controller/application_layout_features.rb](https://github.com/github/github/blob/master/app/controllers/application_controller/application_layout_features.rb)`
+
+## Recent-tab toggle behavior
+
+- Tracks up to the last **10** visited tabs per window.
+- First press switches to the previously visited tab.
+- Repeated presses within ~2.5 seconds cycle through that recent-tab list.
+- Manual tab switches reset the cycle order.
 
 ## Install (unpacked)
 
@@ -41,6 +52,7 @@ A Manifest V3 extension that copies the active tab URL (plain or Markdown) and d
    - **Copy the current tab URL** → `Command + Shift + C`
    - **Copy the current tab as a Markdown link** → `Command + Shift + M`
    - **Duplicate the current tab** → `Command + D`
+   - **Toggle/cycle through the last 10 visited tabs** → `Command + Shift + Y` (or `Control + Tab` if your Chromium build allows it)
 
 ## Troubleshooting
 
