@@ -1,6 +1,7 @@
 const OFFSCREEN_DOCUMENT_PATH = "offscreen.html";
 const COMMAND_COPY_URL = "copy-current-url";
 const COMMAND_COPY_MARKDOWN = "copy-current-url-markdown";
+const COMMAND_DUPLICATE_TAB = "duplicate-current-tab";
 
 let creatingOffscreenDocument = null;
 
@@ -97,8 +98,8 @@ async function getActiveTabFromCommand() {
 
   const activeTab = tabs && tabs[0];
 
-  if (!activeTab || !activeTab.url) {
-    throw new Error("No active tab URL found.");
+  if (!activeTab || typeof activeTab.id !== "number") {
+    throw new Error("No active tab found.");
   }
 
   return activeTab;
@@ -185,10 +186,16 @@ function buildMarkdownLink(tab) {
   return `[${finalTitle}](${tab.url})`;
 }
 
-async function runCopyCommand(command, providedTab) {
-  const tab = providedTab && providedTab.url ? providedTab : await getActiveTabFromCommand();
+async function runCommand(command, providedTab) {
+  const tab = providedTab && typeof providedTab.id === "number"
+    ? providedTab
+    : await getActiveTabFromCommand();
 
   if (command === COMMAND_COPY_URL) {
+    if (!tab.url) {
+      throw new Error("No active tab URL found.");
+    }
+
     await copyTextToClipboard(tab.url);
     await flashBadge("✓", "#2da44e");
     log("Copied URL", tab.url);
@@ -196,10 +203,21 @@ async function runCopyCommand(command, providedTab) {
   }
 
   if (command === COMMAND_COPY_MARKDOWN) {
+    if (!tab.url) {
+      throw new Error("No active tab URL found.");
+    }
+
     const markdown = buildMarkdownLink(tab);
     await copyTextToClipboard(markdown);
     await flashBadge("✓", "#2da44e");
     log("Copied Markdown", markdown);
+    return;
+  }
+
+  if (command === COMMAND_DUPLICATE_TAB) {
+    await chrome.tabs.duplicate(tab.id);
+    await flashBadge("D", "#57606a");
+    log("Duplicated tab", tab.id, tab.url || "<no-url>");
   }
 }
 
@@ -231,7 +249,7 @@ chrome.runtime.onStartup.addListener(() => {
 
 chrome.action.onClicked.addListener(async (tab) => {
   try {
-    await runCopyCommand(COMMAND_COPY_URL, tab);
+    await runCommand(COMMAND_COPY_URL, tab);
   } catch (error) {
     log("Action click failed:", toErrorMessage(error));
     await flashBadge("!", "#d1242f");
@@ -241,12 +259,16 @@ chrome.action.onClicked.addListener(async (tab) => {
 chrome.commands.onCommand.addListener(async (command) => {
   log("onCommand", command);
 
-  if (command !== COMMAND_COPY_URL && command !== COMMAND_COPY_MARKDOWN) {
+  if (
+    command !== COMMAND_COPY_URL &&
+    command !== COMMAND_COPY_MARKDOWN &&
+    command !== COMMAND_DUPLICATE_TAB
+  ) {
     return;
   }
 
   try {
-    await runCopyCommand(command);
+    await runCommand(command);
   } catch (error) {
     log("Command failed:", toErrorMessage(error));
     await flashBadge("!", "#d1242f");

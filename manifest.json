@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Copy URL Hotkeys",
-  "description": "Copy the current tab URL as plain text or Markdown via keyboard shortcuts.",
-  "version": "1.1.5",
+  "description": "Copy the current tab URL (plain/Markdown) and duplicate tabs via keyboard shortcuts.",
+  "version": "1.2.0",
   "permissions": [
     "tabs",
     "offscreen",
@@ -25,6 +25,13 @@
         "mac": "Command+Shift+M"
       },
       "description": "Copy the current tab as a Markdown link"
+    },
+    "duplicate-current-tab": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+D",
+        "mac": "Command+Shift+D"
+      },
+      "description": "Duplicate the current tab"
     }
   },
   "action": {
