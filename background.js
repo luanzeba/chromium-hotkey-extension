@@ -1,27 +1,62 @@
+const LOG_PREFIX = "[Chromium Hotkey Extension]";
 const OFFSCREEN_DOCUMENT_PATH = "offscreen.html";
+const COPY_TEXT_MESSAGE_TYPE = "copy-text";
+const BADGE_CLEAR_DELAY_MS = 1200;
+
 const COMMAND_COPY_URL = "copy-current-url";
 const COMMAND_COPY_MARKDOWN = "copy-current-url-markdown";
 const COMMAND_DUPLICATE_TAB = "duplicate-current-tab";
 const COMMAND_FOCUS_TAB_UP = "focus-tab-up";
 const COMMAND_FOCUS_TAB_DOWN = "focus-tab-down";
 const COMMAND_TOGGLE_RECENT_TAB = "toggle-recent-tab";
+
 const RECENT_TAB_LIMIT = 10;
 const RECENT_TAB_CYCLE_RESET_MS = 2500;
 
-let creatingOffscreenDocument = null;
+const BADGE_COLOR_SUCCESS = "#2da44e";
+const BADGE_COLOR_ERROR = "#d1242f";
+const BADGE_COLOR_DUPLICATE = "#57606a";
+const BADGE_COLOR_ADJACENT = "#1f6feb";
+const BADGE_COLOR_RECENT = "#8250df";
+
+let creatingOffscreenDocumentPromise = null;
 const recentTabsByWindow = new Map();
 const recentTabCycleStateByWindow = new Map();
 const expectedProgrammaticActivationByWindow = new Map();
 
+const COMMAND_HANDLERS = {
+  [COMMAND_COPY_URL]: copyCurrentTabUrl,
+  [COMMAND_COPY_MARKDOWN]: copyCurrentTabAsMarkdown,
+  [COMMAND_DUPLICATE_TAB]: duplicateCurrentTab,
+  [COMMAND_FOCUS_TAB_UP]: focusTabAbove,
+  [COMMAND_FOCUS_TAB_DOWN]: focusTabBelow,
+  [COMMAND_TOGGLE_RECENT_TAB]: toggleRecentTab,
+};
+
+const SUPPORTED_COMMANDS = new Set(Object.keys(COMMAND_HANDLERS));
+
 function log(...args) {
-  console.log("[Chromium Hotkey Extension]", ...args);
+  console.log(LOG_PREFIX, ...args);
 }
 
 function toErrorMessage(error) {
   if (error && typeof error.message === "string") {
     return error.message;
   }
+
   return String(error);
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function hasTabId(tab) {
+  return Boolean(tab && typeof tab.id === "number");
+}
+
+function hasWindowId(tab) {
+  return Boolean(tab && typeof tab.windowId === "number");
 }
 
 function isAlreadyExistingOffscreenError(message) {
@@ -30,16 +65,20 @@ function isAlreadyExistingOffscreenError(message) {
   );
 }
 
+function isMissingReceiverError(message) {
+  return /(Receiving end does not exist|Could not establish connection)/i.test(message);
+}
+
 async function ensureOffscreenDocument() {
-  if (creatingOffscreenDocument) {
-    return creatingOffscreenDocument;
+  if (creatingOffscreenDocumentPromise) {
+    return creatingOffscreenDocumentPromise;
   }
 
-  if (!chrome.offscreen || !chrome.offscreen.createDocument) {
+  if (!chrome.offscreen?.createDocument) {
     throw new Error("chrome.offscreen API is unavailable in this Chromium build.");
   }
 
-  creatingOffscreenDocument = (async () => {
+  creatingOffscreenDocumentPromise = (async () => {
     try {
       await chrome.offscreen.createDocument({
         url: OFFSCREEN_DOCUMENT_PATH,
@@ -55,23 +94,23 @@ async function ensureOffscreenDocument() {
         throw error;
       }
     } finally {
-      creatingOffscreenDocument = null;
+      creatingOffscreenDocumentPromise = null;
     }
   })();
 
-  return creatingOffscreenDocument;
+  return creatingOffscreenDocumentPromise;
 }
 
 function sendCopyMessage(text) {
   return new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage({ type: "copy-text", text }, (response) => {
+    chrome.runtime.sendMessage({ type: COPY_TEXT_MESSAGE_TYPE, text }, (response) => {
       if (chrome.runtime.lastError) {
         reject(new Error(chrome.runtime.lastError.message));
         return;
       }
 
-      if (!response || !response.ok) {
-        reject(new Error((response && response.error) || "Unknown copy failure"));
+      if (!response?.ok) {
+        reject(new Error(response?.error || "Unknown copy failure"));
         return;
       }
 
@@ -82,17 +121,31 @@ function sendCopyMessage(text) {
 
 async function copyTextToClipboard(text) {
   await ensureOffscreenDocument();
-  await sendCopyMessage(text);
+
+  try {
+    await sendCopyMessage(text);
+  } catch (error) {
+    const message = toErrorMessage(error);
+
+    if (!isMissingReceiverError(message)) {
+      throw error;
+    }
+
+    // The offscreen page can race right after creation. Retry once.
+    await sleep(50);
+    await ensureOffscreenDocument();
+    await sendCopyMessage(text);
+  }
 }
 
 async function flashBadge(text, color) {
   try {
-    await chrome.action.setBadgeBackgroundColor({ color: color });
-    await chrome.action.setBadgeText({ text: text });
+    await chrome.action.setBadgeBackgroundColor({ color });
+    await chrome.action.setBadgeText({ text });
 
     setTimeout(() => {
       chrome.action.setBadgeText({ text: "" }, () => {});
-    }, 1200);
+    }, BADGE_CLEAR_DELAY_MS);
   } catch (error) {
     log("Badge update failed:", toErrorMessage(error));
   }
@@ -104,9 +157,9 @@ async function getActiveTabFromCommand() {
     lastFocusedWindow: true,
   });
 
-  const activeTab = tabs && tabs[0];
+  const activeTab = tabs[0];
 
-  if (!activeTab || typeof activeTab.id !== "number") {
+  if (!hasTabId(activeTab)) {
     throw new Error("No active tab found.");
   }
 
@@ -119,12 +172,12 @@ function touchRecentTab(windowId, tabId) {
   }
 
   const currentHistory = recentTabsByWindow.get(windowId) || [];
-  const updatedHistory = [tabId, ...currentHistory.filter((id) => id !== tabId)].slice(
+  const nextHistory = [tabId, ...currentHistory.filter((id) => id !== tabId)].slice(
     0,
     RECENT_TAB_LIMIT
   );
 
-  recentTabsByWindow.set(windowId, updatedHistory);
+  recentTabsByWindow.set(windowId, nextHistory);
 }
 
 function removeTabFromWindowHistory(windowId, tabId) {
@@ -143,15 +196,13 @@ function removeTabFromWindowHistory(windowId, tabId) {
 
   const cycleState = recentTabCycleStateByWindow.get(windowId);
   if (cycleState) {
-    const filteredOrder = cycleState.order.filter((id) => id !== tabId);
+    const nextOrder = cycleState.order.filter((id) => id !== tabId);
 
-    if (filteredOrder.length < 2) {
+    if (nextOrder.length < 2) {
       recentTabCycleStateByWindow.delete(windowId);
     } else {
-      const nextIndex = Math.min(cycleState.index, filteredOrder.length - 1);
       recentTabCycleStateByWindow.set(windowId, {
-        order: filteredOrder,
-        index: nextIndex,
+        order: nextOrder,
         timestamp: cycleState.timestamp,
       });
     }
@@ -178,7 +229,7 @@ async function ensureRecentTabsForWindow(windowId) {
     return knownHistory;
   }
 
-  const tabs = await chrome.tabs.query({ windowId: windowId });
+  const tabs = await chrome.tabs.query({ windowId });
   const seededHistory = tabs
     .filter((tab) => typeof tab.id === "number")
     .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))
@@ -225,7 +276,7 @@ function getGitHubBlobPathAfterRefTitle(urlString) {
 
     const match = url.pathname.match(/^\/[^/]+\/[^/]+\/blob\/[^/]+\/(.+)$/i);
 
-    if (!match || !match[1]) {
+    if (!match?.[1]) {
       return "";
     }
 
@@ -234,7 +285,7 @@ function getGitHubBlobPathAfterRefTitle(urlString) {
     try {
       pathAfterRef = decodeURIComponent(pathAfterRef);
     } catch {
-      // Leave encoded path as-is if decoding fails.
+      // Keep original encoded value.
     }
 
     return `${pathAfterRef}${url.hash || ""}`;
@@ -253,7 +304,7 @@ function normalizeGitHubTitle(rawTitle) {
     /^(.+?)(?: by [^·]+)? · (?:Issue|Pull Request) #\d+ · [^·]+\/[^·]+(?: · GitHub)?$/u
   );
 
-  if (match && match[1]) {
+  if (match?.[1]) {
     return match[1].trim();
   }
 
@@ -261,7 +312,7 @@ function normalizeGitHubTitle(rawTitle) {
 }
 
 function buildMarkdownLink(tab) {
-  const rawTitle = tab && tab.title ? tab.title : tab.url;
+  const rawTitle = tab.title || tab.url;
   const githubBlobPathTitle = getGitHubBlobPathAfterRefTitle(tab.url);
   const title = githubBlobPathTitle
     ? githubBlobPathTitle
@@ -273,8 +324,35 @@ function buildMarkdownLink(tab) {
   return `[${finalTitle}](${tab.url})`;
 }
 
+async function copyCurrentTabUrl(tab) {
+  if (!tab.url) {
+    throw new Error("No active tab URL found.");
+  }
+
+  await copyTextToClipboard(tab.url);
+  await flashBadge("✓", BADGE_COLOR_SUCCESS);
+  log("Copied URL", tab.url);
+}
+
+async function copyCurrentTabAsMarkdown(tab) {
+  if (!tab.url) {
+    throw new Error("No active tab URL found.");
+  }
+
+  const markdown = buildMarkdownLink(tab);
+  await copyTextToClipboard(markdown);
+  await flashBadge("✓", BADGE_COLOR_SUCCESS);
+  log("Copied Markdown", markdown);
+}
+
+async function duplicateCurrentTab(tab) {
+  await chrome.tabs.duplicate(tab.id);
+  await flashBadge("D", BADGE_COLOR_DUPLICATE);
+  log("Duplicated tab", tab.id, tab.url || "<no-url>");
+}
+
 async function focusAdjacentTab(tab, direction) {
-  if (typeof tab.windowId !== "number") {
+  if (!hasWindowId(tab)) {
     throw new Error("Unable to detect current window for adjacent-tab navigation.");
   }
 
@@ -294,13 +372,12 @@ async function focusAdjacentTab(tab, direction) {
   }
 
   const offset = direction === "up" ? -1 : 1;
-  const targetIndex =
-    (currentIndex + offset + orderedTabs.length) % orderedTabs.length;
+  const targetIndex = (currentIndex + offset + orderedTabs.length) % orderedTabs.length;
   const targetTab = orderedTabs[targetIndex];
 
   await chrome.tabs.update(targetTab.id, { active: true });
 
-  await flashBadge(direction === "up" ? "K" : "J", "#1f6feb");
+  await flashBadge(direction === "up" ? "K" : "J", BADGE_COLOR_ADJACENT);
   log("Focused adjacent tab", {
     direction,
     windowId: tab.windowId,
@@ -311,8 +388,20 @@ async function focusAdjacentTab(tab, direction) {
   });
 }
 
+async function focusTabAbove(tab) {
+  await focusAdjacentTab(tab, "up");
+}
+
+async function focusTabBelow(tab) {
+  await focusAdjacentTab(tab, "down");
+}
+
+// MRU cycle behavior:
+// - first press: move to previous tab
+// - repeated presses within RECENT_TAB_CYCLE_RESET_MS: keep cycling the same order
+// - manual tab activations reset the cycle
 async function toggleRecentTab(tab) {
-  if (typeof tab.windowId !== "number") {
+  if (!hasWindowId(tab)) {
     throw new Error("Unable to detect current window for recent-tab toggle.");
   }
 
@@ -327,24 +416,23 @@ async function toggleRecentTab(tab) {
   }
 
   const now = Date.now();
-  const cycleState = recentTabCycleStateByWindow.get(windowId);
+  const previousCycle = recentTabCycleStateByWindow.get(windowId);
   const canContinueCycle =
-    cycleState && now - cycleState.timestamp <= RECENT_TAB_CYCLE_RESET_MS;
+    Boolean(previousCycle) && now - previousCycle.timestamp <= RECENT_TAB_CYCLE_RESET_MS;
 
   let cycleOrder = orderFromHistory;
   let nextIndex = 1;
 
   if (canContinueCycle) {
-    const filteredCycleOrder = cycleState.order.filter((id) =>
-      orderFromHistory.includes(id)
-    );
+    const availableTabIds = new Set(orderFromHistory);
+    const filteredCycleOrder = previousCycle.order.filter((id) => availableTabIds.has(id));
 
-    if (filteredCycleOrder.length >= 2 && filteredCycleOrder.includes(tab.id)) {
-      cycleOrder = filteredCycleOrder;
-      nextIndex = (cycleState.index + 1) % cycleOrder.length;
+    if (filteredCycleOrder.length >= 2) {
+      const currentIndexInCycle = filteredCycleOrder.indexOf(tab.id);
 
-      if (cycleOrder[nextIndex] === tab.id && cycleOrder.length > 1) {
-        nextIndex = (nextIndex + 1) % cycleOrder.length;
+      if (currentIndexInCycle >= 0) {
+        cycleOrder = filteredCycleOrder;
+        nextIndex = (currentIndexInCycle + 1) % cycleOrder.length;
       }
     }
   }
@@ -366,68 +454,27 @@ async function toggleRecentTab(tab) {
 
   recentTabCycleStateByWindow.set(windowId, {
     order: cycleOrder,
-    index: nextIndex,
     timestamp: Date.now(),
   });
 
-  await flashBadge("R", "#8250df");
+  await flashBadge("R", BADGE_COLOR_RECENT);
   log("Toggled recent tab", {
-    windowId: windowId,
+    windowId,
     currentTabId: tab.id,
-    targetTabId: targetTabId,
+    targetTabId,
     cycleSize: cycleOrder.length,
-    cycleIndex: nextIndex,
+    nextIndex,
   });
 }
 
 async function runCommand(command, providedTab) {
-  const tab = providedTab && typeof providedTab.id === "number"
-    ? providedTab
-    : await getActiveTabFromCommand();
-
-  if (command === COMMAND_COPY_URL) {
-    if (!tab.url) {
-      throw new Error("No active tab URL found.");
-    }
-
-    await copyTextToClipboard(tab.url);
-    await flashBadge("✓", "#2da44e");
-    log("Copied URL", tab.url);
+  const handler = COMMAND_HANDLERS[command];
+  if (!handler) {
     return;
   }
 
-  if (command === COMMAND_COPY_MARKDOWN) {
-    if (!tab.url) {
-      throw new Error("No active tab URL found.");
-    }
-
-    const markdown = buildMarkdownLink(tab);
-    await copyTextToClipboard(markdown);
-    await flashBadge("✓", "#2da44e");
-    log("Copied Markdown", markdown);
-    return;
-  }
-
-  if (command === COMMAND_DUPLICATE_TAB) {
-    await chrome.tabs.duplicate(tab.id);
-    await flashBadge("D", "#57606a");
-    log("Duplicated tab", tab.id, tab.url || "<no-url>");
-    return;
-  }
-
-  if (command === COMMAND_FOCUS_TAB_UP) {
-    await focusAdjacentTab(tab, "up");
-    return;
-  }
-
-  if (command === COMMAND_FOCUS_TAB_DOWN) {
-    await focusAdjacentTab(tab, "down");
-    return;
-  }
-
-  if (command === COMMAND_TOGGLE_RECENT_TAB) {
-    await toggleRecentTab(tab);
-  }
+  const tab = hasTabId(providedTab) ? providedTab : await getActiveTabFromCommand();
+  await handler(tab);
 }
 
 function logCommandBindings(reason) {
@@ -468,7 +515,7 @@ chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
 });
 
 chrome.tabs.onDetached.addListener((tabId, detachInfo) => {
-  if (detachInfo && typeof detachInfo.oldWindowId === "number") {
+  if (typeof detachInfo?.oldWindowId === "number") {
     removeTabFromWindowHistory(detachInfo.oldWindowId, tabId);
   }
 });
@@ -476,7 +523,7 @@ chrome.tabs.onDetached.addListener((tabId, detachInfo) => {
 chrome.tabs.onRemoved.addListener((tabId, removeInfo) => {
   removeTabIdFromAllHistory(tabId);
 
-  if (removeInfo && removeInfo.isWindowClosing && typeof removeInfo.windowId === "number") {
+  if (removeInfo?.isWindowClosing && typeof removeInfo.windowId === "number") {
     recentTabsByWindow.delete(removeInfo.windowId);
     recentTabCycleStateByWindow.delete(removeInfo.windowId);
     expectedProgrammaticActivationByWindow.delete(removeInfo.windowId);
@@ -494,21 +541,14 @@ chrome.action.onClicked.addListener(async (tab) => {
     await runCommand(COMMAND_COPY_URL, tab);
   } catch (error) {
     log("Action click failed:", toErrorMessage(error));
-    await flashBadge("!", "#d1242f");
+    await flashBadge("!", BADGE_COLOR_ERROR);
   }
 });
 
 chrome.commands.onCommand.addListener(async (command) => {
   log("onCommand", command);
 
-  if (
-    command !== COMMAND_COPY_URL &&
-    command !== COMMAND_COPY_MARKDOWN &&
-    command !== COMMAND_DUPLICATE_TAB &&
-    command !== COMMAND_FOCUS_TAB_UP &&
-    command !== COMMAND_FOCUS_TAB_DOWN &&
-    command !== COMMAND_TOGGLE_RECENT_TAB
-  ) {
+  if (!SUPPORTED_COMMANDS.has(command)) {
     return;
   }
 
@@ -516,7 +556,7 @@ chrome.commands.onCommand.addListener(async (command) => {
     await runCommand(command);
   } catch (error) {
     log("Command failed:", toErrorMessage(error));
-    await flashBadge("!", "#d1242f");
+    await flashBadge("!", BADGE_COLOR_ERROR);
   }
 });
 

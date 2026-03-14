@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Chromium Hotkey Extension",
   "description": "Copy URLs, duplicate tabs, navigate adjacent tabs, and toggle recent tabs via keyboard shortcuts.",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "permissions": [
     "tabs",
     "offscreen",

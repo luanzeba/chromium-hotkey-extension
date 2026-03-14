@@ -1,4 +1,21 @@
-console.log("[Chromium Hotkey Extension][offscreen] loaded");
+const LOG_PREFIX = "[Chromium Hotkey Extension][offscreen]";
+const COPY_TEXT_MESSAGE_TYPE = "copy-text";
+
+function log(...args) {
+  console.log(LOG_PREFIX, ...args);
+}
+
+function logError(...args) {
+  console.error(LOG_PREFIX, ...args);
+}
+
+function toErrorMessage(error) {
+  if (error && typeof error.message === "string") {
+    return error.message;
+  }
+
+  return String(error);
+}
 
 function copyWithExecCommand(text) {
   const textarea = document.createElement("textarea");
@@ -30,9 +47,7 @@ async function copyText(text) {
     await navigator.clipboard.writeText(text);
     return "clipboard-api";
   } catch (error) {
-    const message = error && error.message ? error.message : String(error);
-
-    if (!/Document is not focused/i.test(message)) {
+    if (!/Document is not focused/i.test(toErrorMessage(error))) {
       throw error;
     }
 
@@ -41,7 +56,7 @@ async function copyText(text) {
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (!message || message.type !== "copy-text") {
+  if (message?.type !== COPY_TEXT_MESSAGE_TYPE) {
     return;
   }
 
@@ -50,18 +65,18 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
     try {
       const method = await copyText(text);
-      console.log("[Chromium Hotkey Extension][offscreen] copied text", {
+      log("copied text", {
         length: String(text).length,
         method,
       });
       sendResponse({ ok: true });
     } catch (error) {
-      const errorMessage =
-        error && typeof error.message === "string" ? error.message : String(error);
-      console.error("[Chromium Hotkey Extension][offscreen] copy failed", errorMessage);
-      sendResponse({ ok: false, error: errorMessage });
+      logError("copy failed", toErrorMessage(error));
+      sendResponse({ ok: false, error: toErrorMessage(error) });
     }
   })();
 
   return true;
 });
+
+log("loaded");
