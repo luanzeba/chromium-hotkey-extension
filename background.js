@@ -2,8 +2,14 @@ const OFFSCREEN_DOCUMENT_PATH = "offscreen.html";
 const COMMAND_COPY_URL = "copy-current-url";
 const COMMAND_COPY_MARKDOWN = "copy-current-url-markdown";
 const COMMAND_DUPLICATE_TAB = "duplicate-current-tab";
+const COMMAND_TOGGLE_RECENT_TAB = "toggle-recent-tab";
+const RECENT_TAB_LIMIT = 10;
+const RECENT_TAB_CYCLE_RESET_MS = 2500;
 
 let creatingOffscreenDocument = null;
+const recentTabsByWindow = new Map();
+const recentTabCycleStateByWindow = new Map();
+const expectedProgrammaticActivationByWindow = new Map();
 
 function log(...args) {
   console.log("[Chromium Hotkey Extension]", ...args);
@@ -105,6 +111,85 @@ async function getActiveTabFromCommand() {
   return activeTab;
 }
 
+function touchRecentTab(windowId, tabId) {
+  if (typeof windowId !== "number" || typeof tabId !== "number") {
+    return;
+  }
+
+  const currentHistory = recentTabsByWindow.get(windowId) || [];
+  const updatedHistory = [tabId, ...currentHistory.filter((id) => id !== tabId)].slice(
+    0,
+    RECENT_TAB_LIMIT
+  );
+
+  recentTabsByWindow.set(windowId, updatedHistory);
+}
+
+function removeTabFromWindowHistory(windowId, tabId) {
+  if (typeof windowId !== "number" || typeof tabId !== "number") {
+    return;
+  }
+
+  const currentHistory = recentTabsByWindow.get(windowId) || [];
+  const nextHistory = currentHistory.filter((id) => id !== tabId);
+
+  if (nextHistory.length > 0) {
+    recentTabsByWindow.set(windowId, nextHistory);
+  } else {
+    recentTabsByWindow.delete(windowId);
+  }
+
+  const cycleState = recentTabCycleStateByWindow.get(windowId);
+  if (cycleState) {
+    const filteredOrder = cycleState.order.filter((id) => id !== tabId);
+
+    if (filteredOrder.length < 2) {
+      recentTabCycleStateByWindow.delete(windowId);
+    } else {
+      const nextIndex = Math.min(cycleState.index, filteredOrder.length - 1);
+      recentTabCycleStateByWindow.set(windowId, {
+        order: filteredOrder,
+        index: nextIndex,
+        timestamp: cycleState.timestamp,
+      });
+    }
+  }
+
+  if (expectedProgrammaticActivationByWindow.get(windowId) === tabId) {
+    expectedProgrammaticActivationByWindow.delete(windowId);
+  }
+}
+
+function removeTabIdFromAllHistory(tabId) {
+  if (typeof tabId !== "number") {
+    return;
+  }
+
+  for (const windowId of recentTabsByWindow.keys()) {
+    removeTabFromWindowHistory(windowId, tabId);
+  }
+}
+
+async function ensureRecentTabsForWindow(windowId) {
+  const knownHistory = recentTabsByWindow.get(windowId);
+  if (knownHistory && knownHistory.length > 0) {
+    return knownHistory;
+  }
+
+  const tabs = await chrome.tabs.query({ windowId: windowId });
+  const seededHistory = tabs
+    .filter((tab) => typeof tab.id === "number")
+    .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))
+    .map((tab) => tab.id)
+    .slice(0, RECENT_TAB_LIMIT);
+
+  if (seededHistory.length > 0) {
+    recentTabsByWindow.set(windowId, seededHistory);
+  }
+
+  return seededHistory;
+}
+
 function sanitizeMarkdownTitle(text) {
   return String(text)
     .replace(/\\/g, "\\\\")
@@ -186,6 +271,75 @@ function buildMarkdownLink(tab) {
   return `[${finalTitle}](${tab.url})`;
 }
 
+async function toggleRecentTab(tab) {
+  if (typeof tab.windowId !== "number") {
+    throw new Error("Unable to detect current window for recent-tab toggle.");
+  }
+
+  const windowId = tab.windowId;
+  touchRecentTab(windowId, tab.id);
+
+  const history = await ensureRecentTabsForWindow(windowId);
+  const orderFromHistory = [tab.id, ...history.filter((id) => id !== tab.id)];
+
+  if (orderFromHistory.length < 2) {
+    throw new Error("Need at least 2 tabs in this window to toggle recent tabs.");
+  }
+
+  const now = Date.now();
+  const cycleState = recentTabCycleStateByWindow.get(windowId);
+  const canContinueCycle =
+    cycleState && now - cycleState.timestamp <= RECENT_TAB_CYCLE_RESET_MS;
+
+  let cycleOrder = orderFromHistory;
+  let nextIndex = 1;
+
+  if (canContinueCycle) {
+    const filteredCycleOrder = cycleState.order.filter((id) =>
+      orderFromHistory.includes(id)
+    );
+
+    if (filteredCycleOrder.length >= 2 && filteredCycleOrder.includes(tab.id)) {
+      cycleOrder = filteredCycleOrder;
+      nextIndex = (cycleState.index + 1) % cycleOrder.length;
+
+      if (cycleOrder[nextIndex] === tab.id && cycleOrder.length > 1) {
+        nextIndex = (nextIndex + 1) % cycleOrder.length;
+      }
+    }
+  }
+
+  const targetTabId = cycleOrder[nextIndex];
+
+  if (typeof targetTabId !== "number") {
+    throw new Error("Unable to resolve the next recent tab.");
+  }
+
+  expectedProgrammaticActivationByWindow.set(windowId, targetTabId);
+
+  try {
+    await chrome.tabs.update(targetTabId, { active: true });
+  } catch (error) {
+    expectedProgrammaticActivationByWindow.delete(windowId);
+    throw error;
+  }
+
+  recentTabCycleStateByWindow.set(windowId, {
+    order: cycleOrder,
+    index: nextIndex,
+    timestamp: Date.now(),
+  });
+
+  await flashBadge("R", "#8250df");
+  log("Toggled recent tab", {
+    windowId: windowId,
+    currentTabId: tab.id,
+    targetTabId: targetTabId,
+    cycleSize: cycleOrder.length,
+    cycleIndex: nextIndex,
+  });
+}
+
 async function runCommand(command, providedTab) {
   const tab = providedTab && typeof providedTab.id === "number"
     ? providedTab
@@ -218,6 +372,11 @@ async function runCommand(command, providedTab) {
     await chrome.tabs.duplicate(tab.id);
     await flashBadge("D", "#57606a");
     log("Duplicated tab", tab.id, tab.url || "<no-url>");
+    return;
+  }
+
+  if (command === COMMAND_TOGGLE_RECENT_TAB) {
+    await toggleRecentTab(tab);
   }
 }
 
@@ -247,6 +406,39 @@ chrome.runtime.onStartup.addListener(() => {
   logCommandBindings("onStartup");
 });
 
+chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
+  touchRecentTab(windowId, tabId);
+
+  if (expectedProgrammaticActivationByWindow.get(windowId) === tabId) {
+    expectedProgrammaticActivationByWindow.delete(windowId);
+    return;
+  }
+
+  recentTabCycleStateByWindow.delete(windowId);
+});
+
+chrome.tabs.onDetached.addListener((tabId, detachInfo) => {
+  if (detachInfo && typeof detachInfo.oldWindowId === "number") {
+    removeTabFromWindowHistory(detachInfo.oldWindowId, tabId);
+  }
+});
+
+chrome.tabs.onRemoved.addListener((tabId, removeInfo) => {
+  removeTabIdFromAllHistory(tabId);
+
+  if (removeInfo && removeInfo.isWindowClosing && typeof removeInfo.windowId === "number") {
+    recentTabsByWindow.delete(removeInfo.windowId);
+    recentTabCycleStateByWindow.delete(removeInfo.windowId);
+    expectedProgrammaticActivationByWindow.delete(removeInfo.windowId);
+  }
+});
+
+chrome.windows.onRemoved.addListener((windowId) => {
+  recentTabsByWindow.delete(windowId);
+  recentTabCycleStateByWindow.delete(windowId);
+  expectedProgrammaticActivationByWindow.delete(windowId);
+});
+
 chrome.action.onClicked.addListener(async (tab) => {
   try {
     await runCommand(COMMAND_COPY_URL, tab);
@@ -262,7 +454,8 @@ chrome.commands.onCommand.addListener(async (command) => {
   if (
     command !== COMMAND_COPY_URL &&
     command !== COMMAND_COPY_MARKDOWN &&
-    command !== COMMAND_DUPLICATE_TAB
+    command !== COMMAND_DUPLICATE_TAB &&
+    command !== COMMAND_TOGGLE_RECENT_TAB
   ) {
     return;
   }

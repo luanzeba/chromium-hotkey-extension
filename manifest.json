@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Chromium Hotkey Extension",
-  "description": "Copy URLs (plain/Markdown) and duplicate tabs via keyboard shortcuts.",
-  "version": "1.3.0",
+  "description": "Copy URLs (plain/Markdown), duplicate tabs, and toggle recent tabs via keyboard shortcuts.",
+  "version": "1.4.0",
   "permissions": [
     "tabs",
     "offscreen",
@@ -32,6 +32,13 @@
         "mac": "Command+D"
       },
       "description": "Duplicate the current tab"
+    },
+    "toggle-recent-tab": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Y",
+        "mac": "Command+Shift+Y"
+      },
+      "description": "Toggle/cycle through the last 10 visited tabs"
     }
   },
   "action": {
