@@ -1,15 +1,27 @@
 # Chromium Hotkey Extension
 
-A Manifest V3 extension that copies the active tab URL (plain or Markdown), duplicates tabs, jumps to adjacent tabs, and cycles through recently visited tabs with keyboard shortcuts.
+I wanted Arc-style keyboard workflows in Chromium, so I built this extension.
 
-## Default shortcuts
+It gives me fast URL copy, Markdown links, vim-style tab movement (`j`/`k`), duplicate tab, and recent-tab cycling.
 
-Chromium allows only **4 extension shortcuts per extension**. So this extension assigns defaults to the four most-used commands:
+## What this extension can do
+
+- Copy current URL
+- Copy current URL as Markdown
+- Focus tab above (`k`) / below (`j`)
+- Duplicate current tab
+- Toggle/cycle through the last 10 visited tabs (MRU)
+
+## Shortcut defaults (and Chromium's 4-shortcut limit)
+
+Chromium only allows **4 default shortcuts** (`suggested_key`) per extension.
+
+So the defaults are:
 
 - **Copy URL**
   - macOS: `Command + Shift + C`
   - Windows/Linux: `Ctrl + Shift + C`
-- **Copy URL as Markdown link**
+- **Copy URL as Markdown**
   - macOS: `Command + Shift + M`
   - Windows/Linux: `Ctrl + Shift + M`
 - **Focus tab above (vim `k`)**
@@ -19,66 +31,81 @@ Chromium allows only **4 extension shortcuts per extension**. So this extension 
   - macOS: `Command + J`
   - Windows/Linux: `Ctrl + J`
 
-These commands are available but **unassigned by default** (set them in `chrome://extensions/shortcuts`):
+These are available, but unassigned by default (set them in `chrome://extensions/shortcuts`):
 
 - **Duplicate current tab**
 - **Toggle/cycle recent tabs (last 10)**
 
-> Shortcut defaults are only applied on install. If this extension was already installed, update shortcuts in `chrome://extensions/shortcuts`.
-> On some Chromium builds, `Cmd/Ctrl + D` may be reserved by “Bookmark this tab/page”, and `Cmd/Ctrl + J` or `Cmd/Ctrl + K` may be reserved by browser actions, so remap them in the shortcuts page if needed.
-> `Ctrl + Tab` is often browser-reserved; if your Chromium build doesn't allow assigning it, use another combination in the shortcuts page.
+## Markdown output rules
 
-## Markdown behavior
-
-- Standard pages: `[Page Title](url)`
+- Normal pages: `[Page Title](url)`
 - GitHub issue/PR pages: `[Issue/PR Title](issue/pr url)`
-- GitHub code blob pages (branch/tag/commit refs): `[path/after/ref#Lx](full-url)`
-  - Example (commit + line): `[app/controllers/application_controller/application_layout_features.rb#L23](https://github.com/github/github/blob/d7ae0fc0fff82fa669ca96e7737cc773ce3a3ac6/app/controllers/application_controller/application_layout_features.rb#L23)`
-  - Example (master): `[app/controllers/application_controller/application_layout_features.rb](https://github.com/github/github/blob/master/app/controllers/application_controller/application_layout_features.rb)`
+- GitHub blob pages (branch/tag/commit refs): `[path/after/ref#Lx](full-url)`
 
-## Adjacent-tab behavior (vim motions)
+Examples:
 
-- `Cmd/Ctrl + K` moves to the tab above (previous tab in strip order).
-- `Cmd/Ctrl + J` moves to the tab below (next tab in strip order).
-- Wraps around at the edges (first ↔ last tab).
+- `[app/controllers/application_controller/application_layout_features.rb#L23](https://github.com/github/github/blob/d7ae0fc0fff82fa669ca96e7737cc773ce3a3ac6/app/controllers/application_controller/application_layout_features.rb#L23)`
+- `[app/controllers/application_controller/application_layout_features.rb](https://github.com/github/github/blob/master/app/controllers/application_controller/application_layout_features.rb)`
 
-## Recent-tab toggle behavior
+## Tab behavior details
 
-- Tracks up to the last **10** visited tabs per window.
-- First press switches to the previously visited tab.
-- Repeated presses within ~2.5 seconds cycle through that recent-tab list.
-- Manual tab switches reset the cycle order.
+### Adjacent tab navigation (`j` / `k`)
+
+- `Cmd/Ctrl + K` goes to the tab above (previous in strip order)
+- `Cmd/Ctrl + J` goes to the tab below (next in strip order)
+- Wraps at edges (first ↔ last)
+
+### Recent-tab toggle (MRU, last 10)
+
+- Tracks up to 10 recently visited tabs per window
+- First press goes to the previously visited tab
+- Keep pressing within ~2.5s to continue cycling through the same MRU list
+- Manual tab switches reset the MRU cycle
 
 ## Install (unpacked)
 
 1. Open `chrome://extensions`
 2. Turn on **Developer mode**
 3. Click **Load unpacked**
-4. Select this folder:
-   - `/Users/luan/projects/chromium-hotkey-extension`
+4. Select this repo folder
 
 ## Configure shortcuts
 
 1. Open `chrome://extensions/shortcuts`
 2. Find **Chromium Hotkey Extension**
-3. Set:
-   - **Copy the current tab URL** → `Command + Shift + C`
-   - **Copy the current tab as a Markdown link** → `Command + Shift + M`
-   - **Duplicate the current tab** → `Command + D`
-   - **Focus the tab above the current tab** → `Command + K`
-   - **Focus the tab below the current tab** → `Command + J`
-   - **Toggle/cycle through the last 10 visited tabs** → `Command + Shift + Y` (or `Control + Tab` if your Chromium build allows it)
+3. Assign shortcuts you want
 
-## Troubleshooting
+Suggested setup (macOS):
 
-1. In `chrome://extensions`, click **Reload** on this extension.
-2. Click **Service worker** → **Inspect**.
-3. You should see logs starting with `[Chromium Hotkey Extension]`.
-4. If shortcuts do not fire, verify they are not shown as `<unassigned>` in `chrome://extensions/shortcuts`.
+- Copy URL → `Command + Shift + C`
+- Copy URL as Markdown → `Command + Shift + M`
+- Focus tab above → `Command + K`
+- Focus tab below → `Command + J`
+- Duplicate tab → `Command + D`
+- Toggle recent tabs → `Command + Shift + Y` (or `Control + Tab` if Chromium allows it)
+
+## Known Chromium quirks
+
+- `Cmd/Ctrl + D` can conflict with bookmark actions
+- `Cmd/Ctrl + J` and `Cmd/Ctrl + K` can conflict with built-in browser actions
+- `Ctrl + Tab` is often browser-reserved
+
+If something conflicts, remap in `chrome://extensions/shortcuts`.
+
+## Debugging
+
+1. Open `chrome://extensions`
+2. Click **Service worker** → **Inspect**
+3. Look for logs prefixed with `[Chromium Hotkey Extension]`
+
+## Permissions used
+
+- `tabs`: read current tab metadata and switch/duplicate tabs
+- `offscreen`: host clipboard write logic in MV3
+- `clipboardWrite`: write copied values to clipboard
 
 ## Notes
 
-- The extension uses an offscreen document for reliable clipboard writes in MV3.
-- Clicking the extension icon copies the current URL (same as `Command/Ctrl + Shift + C`).
-- A green badge (`✓`) briefly appears on success.
-- A red badge (`!`) briefly appears if copying fails.
+- Clicking the extension icon copies the current URL (same action as the copy URL command)
+- Success shows a temporary green badge (`✓`)
+- Failures show a temporary red badge (`!`)
