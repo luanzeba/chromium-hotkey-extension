@@ -1,8 +1,6 @@
 # Chromium Hotkey Extension
 
-I wanted Arc-style keyboard workflows in Chromium, so I built this extension.
-
-It gives me fast URL copy, Markdown links, vim-style tab movement (`j`/`k`), duplicate tab, and recent-tab cycling.
+Arc-style keyboard workflows in Chromium + some features I've always wanted but never bothered to look into.
 
 ## What this extension can do
 
@@ -33,8 +31,8 @@ So the defaults are:
 
 These are available, but unassigned by default (set them in `chrome://extensions/shortcuts`):
 
-- **Duplicate current tab**
-- **Toggle/cycle recent tabs (last 10)**
+- **Duplicate current tab**:
+- **Toggle/cycle recent tabs (last 10)**: ``
 
 ## Markdown output rules
 
@@ -44,8 +42,8 @@ These are available, but unassigned by default (set them in `chrome://extensions
 
 Examples:
 
-- `[app/controllers/application_controller/application_layout_features.rb#L23](https://github.com/github/github/blob/d7ae0fc0fff82fa669ca96e7737cc773ce3a3ac6/app/controllers/application_controller/application_layout_features.rb#L23)`
-- `[app/controllers/application_controller/application_layout_features.rb](https://github.com/github/github/blob/master/app/controllers/application_controller/application_layout_features.rb)`
+- [`lib/progeny/command.rb`](https://github.com/luanzeba/progeny/blob/main/lib/progeny/command.rb)
+- [`lib/progeny/command.rb#L2`](https://github.com/luanzeba/progeny/blob/main/lib/progeny/command.rb#L2)
 
 ## Tab behavior details
 
@@ -82,7 +80,7 @@ Suggested setup (macOS):
 - Focus tab above → `Command + K`
 - Focus tab below → `Command + J`
 - Duplicate tab → `Command + D`
-- Toggle recent tabs → `Command + Shift + Y` (or `Control + Tab` if Chromium allows it)
+- Toggle recent tabs → `Command + Shift + P` (Couldn't setup as `Ctrl + Tab`)
 
 ## Known Chromium quirks
 
@@ -98,31 +96,11 @@ If something conflicts, remap in `chrome://extensions/shortcuts`.
 2. Click **Service worker** → **Inspect**
 3. Look for logs prefixed with `[Chromium Hotkey Extension]`
 
-## Pre-publish QA checklist
-
-Before cutting a release, I run this quick checklist:
-
-- [ ] Fresh load from `chrome://extensions` (remove and re-add unpacked)
-- [ ] `Cmd/Ctrl + Shift + C` copies raw URL
-- [ ] `Cmd/Ctrl + Shift + M` copies Markdown URL
-- [ ] GitHub issue/PR link title formatting looks right
-- [ ] GitHub blob link formatting looks right (including `#Lx` anchors)
-- [ ] `Cmd/Ctrl + J` and `Cmd/Ctrl + K` move between tabs correctly (with wraparound)
-- [ ] Duplicate-tab and recent-tab commands work once assigned in `chrome://extensions/shortcuts`
-- [ ] Recent-tab MRU behavior feels correct (first press previous tab, then cycle)
-- [ ] No service worker runtime errors while exercising all commands
-- [ ] Confirm only 4 commands declare `suggested_key` in manifest
-
 ## Permissions used
 
 - `tabs`: read current tab metadata and switch/duplicate tabs
 - `offscreen`: host clipboard write logic in MV3
 - `clipboardWrite`: write copied values to clipboard
-
-## Release notes
-
-- Changelog: [`CHANGELOG.md`](./CHANGELOG.md)
-- Publishing metadata and suggested GitHub description/topics: [`PUBLISHING.md`](./PUBLISHING.md)
 
 ## Notes
 
