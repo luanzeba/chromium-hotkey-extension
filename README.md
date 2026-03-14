@@ -98,11 +98,31 @@ If something conflicts, remap in `chrome://extensions/shortcuts`.
 2. Click **Service worker** → **Inspect**
 3. Look for logs prefixed with `[Chromium Hotkey Extension]`
 
+## Pre-publish QA checklist
+
+Before cutting a release, I run this quick checklist:
+
+- [ ] Fresh load from `chrome://extensions` (remove and re-add unpacked)
+- [ ] `Cmd/Ctrl + Shift + C` copies raw URL
+- [ ] `Cmd/Ctrl + Shift + M` copies Markdown URL
+- [ ] GitHub issue/PR link title formatting looks right
+- [ ] GitHub blob link formatting looks right (including `#Lx` anchors)
+- [ ] `Cmd/Ctrl + J` and `Cmd/Ctrl + K` move between tabs correctly (with wraparound)
+- [ ] Duplicate-tab and recent-tab commands work once assigned in `chrome://extensions/shortcuts`
+- [ ] Recent-tab MRU behavior feels correct (first press previous tab, then cycle)
+- [ ] No service worker runtime errors while exercising all commands
+- [ ] Confirm only 4 commands declare `suggested_key` in manifest
+
 ## Permissions used
 
 - `tabs`: read current tab metadata and switch/duplicate tabs
 - `offscreen`: host clipboard write logic in MV3
 - `clipboardWrite`: write copied values to clipboard
+
+## Release notes
+
+- Changelog: [`CHANGELOG.md`](./CHANGELOG.md)
+- Publishing metadata and suggested GitHub description/topics: [`PUBLISHING.md`](./PUBLISHING.md)
 
 ## Notes
 
