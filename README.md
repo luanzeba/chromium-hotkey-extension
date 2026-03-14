@@ -17,8 +17,9 @@ A Manifest V3 extension that copies the active tab URL to your clipboard with ke
 
 - Standard pages: `[Page Title](url)`
 - GitHub issue/PR pages: `[Issue/PR Title](issue/pr url)`
-- GitHub code blob pages pinned to a commit: `[path/after/commit#Lx](full-url)`
-  - Example: `[app/controllers/application_controller/application_layout_features.rb#L23](https://github.com/github/github/blob/d7ae0fc0fff82fa669ca96e7737cc773ce3a3ac6/app/controllers/application_controller/application_layout_features.rb#L23)`
+- GitHub code blob pages (branch/tag/commit refs): `[path/after/ref#Lx](full-url)`
+  - Example (commit + line): `[app/controllers/application_controller/application_layout_features.rb#L23](https://github.com/github/github/blob/d7ae0fc0fff82fa669ca96e7737cc773ce3a3ac6/app/controllers/application_controller/application_layout_features.rb#L23)`
+  - Example (master): `[app/controllers/application_controller/application_layout_features.rb](https://github.com/github/github/blob/master/app/controllers/application_controller/application_layout_features.rb)`
 
 ## Install (unpacked)
 
