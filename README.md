@@ -4,28 +4,29 @@ A Manifest V3 extension that copies the active tab URL (plain or Markdown), dupl
 
 ## Default shortcuts
 
+Chromium allows only **4 extension shortcuts per extension**. So this extension assigns defaults to the four most-used commands:
+
 - **Copy URL**
   - macOS: `Command + Shift + C`
   - Windows/Linux: `Ctrl + Shift + C`
 - **Copy URL as Markdown link**
   - macOS: `Command + Shift + M`
   - Windows/Linux: `Ctrl + Shift + M`
-- **Duplicate current tab**
-  - macOS: `Command + D`
-  - Windows/Linux: `Ctrl + D`
 - **Focus tab above (vim `k`)**
   - macOS: `Command + K`
   - Windows/Linux: `Ctrl + K`
 - **Focus tab below (vim `j`)**
   - macOS: `Command + J`
   - Windows/Linux: `Ctrl + J`
+
+These commands are available but **unassigned by default** (set them in `chrome://extensions/shortcuts`):
+
+- **Duplicate current tab**
 - **Toggle/cycle recent tabs (last 10)**
-  - macOS: `Command + Shift + Y`
-  - Windows/Linux: `Ctrl + Shift + Y`
 
 > Shortcut defaults are only applied on install. If this extension was already installed, update shortcuts in `chrome://extensions/shortcuts`.
 > On some Chromium builds, `Cmd/Ctrl + D` may be reserved by “Bookmark this tab/page”, and `Cmd/Ctrl + J` or `Cmd/Ctrl + K` may be reserved by browser actions, so remap them in the shortcuts page if needed.
-> `Ctrl + Tab` is often browser-reserved; if your Chromium build doesn't allow assigning it, keep the default `Cmd/Ctrl + Shift + Y` or pick another shortcut in the shortcuts page.
+> `Ctrl + Tab` is often browser-reserved; if your Chromium build doesn't allow assigning it, use another combination in the shortcuts page.
 
 ## Markdown behavior
 
