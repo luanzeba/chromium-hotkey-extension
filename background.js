@@ -2,6 +2,8 @@ const OFFSCREEN_DOCUMENT_PATH = "offscreen.html";
 const COMMAND_COPY_URL = "copy-current-url";
 const COMMAND_COPY_MARKDOWN = "copy-current-url-markdown";
 const COMMAND_DUPLICATE_TAB = "duplicate-current-tab";
+const COMMAND_FOCUS_TAB_UP = "focus-tab-up";
+const COMMAND_FOCUS_TAB_DOWN = "focus-tab-down";
 const COMMAND_TOGGLE_RECENT_TAB = "toggle-recent-tab";
 const RECENT_TAB_LIMIT = 10;
 const RECENT_TAB_CYCLE_RESET_MS = 2500;
@@ -271,6 +273,44 @@ function buildMarkdownLink(tab) {
   return `[${finalTitle}](${tab.url})`;
 }
 
+async function focusAdjacentTab(tab, direction) {
+  if (typeof tab.windowId !== "number") {
+    throw new Error("Unable to detect current window for adjacent-tab navigation.");
+  }
+
+  const tabs = await chrome.tabs.query({ windowId: tab.windowId });
+  const orderedTabs = tabs
+    .filter((candidate) => typeof candidate.id === "number")
+    .sort((a, b) => a.index - b.index);
+
+  if (orderedTabs.length < 2) {
+    throw new Error("Need at least 2 tabs in this window to move between tabs.");
+  }
+
+  const currentIndex = orderedTabs.findIndex((candidate) => candidate.id === tab.id);
+
+  if (currentIndex === -1) {
+    throw new Error("Unable to find the current tab in this window.");
+  }
+
+  const offset = direction === "up" ? -1 : 1;
+  const targetIndex =
+    (currentIndex + offset + orderedTabs.length) % orderedTabs.length;
+  const targetTab = orderedTabs[targetIndex];
+
+  await chrome.tabs.update(targetTab.id, { active: true });
+
+  await flashBadge(direction === "up" ? "K" : "J", "#1f6feb");
+  log("Focused adjacent tab", {
+    direction,
+    windowId: tab.windowId,
+    currentTabId: tab.id,
+    targetTabId: targetTab.id,
+    currentIndex,
+    targetIndex,
+  });
+}
+
 async function toggleRecentTab(tab) {
   if (typeof tab.windowId !== "number") {
     throw new Error("Unable to detect current window for recent-tab toggle.");
@@ -375,6 +415,16 @@ async function runCommand(command, providedTab) {
     return;
   }
 
+  if (command === COMMAND_FOCUS_TAB_UP) {
+    await focusAdjacentTab(tab, "up");
+    return;
+  }
+
+  if (command === COMMAND_FOCUS_TAB_DOWN) {
+    await focusAdjacentTab(tab, "down");
+    return;
+  }
+
   if (command === COMMAND_TOGGLE_RECENT_TAB) {
     await toggleRecentTab(tab);
   }
@@ -455,6 +505,8 @@ chrome.commands.onCommand.addListener(async (command) => {
     command !== COMMAND_COPY_URL &&
     command !== COMMAND_COPY_MARKDOWN &&
     command !== COMMAND_DUPLICATE_TAB &&
+    command !== COMMAND_FOCUS_TAB_UP &&
+    command !== COMMAND_FOCUS_TAB_DOWN &&
     command !== COMMAND_TOGGLE_RECENT_TAB
   ) {
     return;
