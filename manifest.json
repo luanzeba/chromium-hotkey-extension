@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Copy URL Hotkeys",
   "description": "Copy the current tab URL as plain text or Markdown via keyboard shortcuts.",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "permissions": [
     "tabs",
     "offscreen",

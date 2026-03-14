@@ -127,7 +127,7 @@ function isGitHubIssueOrPrUrl(urlString) {
   }
 }
 
-function getGitHubBlobPathAfterCommitTitle(urlString) {
+function getGitHubBlobPathAfterRefTitle(urlString) {
   try {
     const url = new URL(urlString);
 
@@ -135,23 +135,21 @@ function getGitHubBlobPathAfterCommitTitle(urlString) {
       return "";
     }
 
-    const match = url.pathname.match(
-      /^\/[^/]+\/[^/]+\/blob\/([0-9a-f]{7,40})\/(.+)$/i
-    );
+    const match = url.pathname.match(/^\/[^/]+\/[^/]+\/blob\/[^/]+\/(.+)$/i);
 
-    if (!match || !match[2]) {
+    if (!match || !match[1]) {
       return "";
     }
 
-    let pathAfterCommit = match[2];
+    let pathAfterRef = match[1];
 
     try {
-      pathAfterCommit = decodeURIComponent(pathAfterCommit);
+      pathAfterRef = decodeURIComponent(pathAfterRef);
     } catch {
       // Leave encoded path as-is if decoding fails.
     }
 
-    return `${pathAfterCommit}${url.hash || ""}`;
+    return `${pathAfterRef}${url.hash || ""}`;
   } catch {
     return "";
   }
@@ -176,7 +174,7 @@ function normalizeGitHubTitle(rawTitle) {
 
 function buildMarkdownLink(tab) {
   const rawTitle = tab && tab.title ? tab.title : tab.url;
-  const githubBlobPathTitle = getGitHubBlobPathAfterCommitTitle(tab.url);
+  const githubBlobPathTitle = getGitHubBlobPathAfterRefTitle(tab.url);
   const title = githubBlobPathTitle
     ? githubBlobPathTitle
     : isGitHubIssueOrPrUrl(tab.url)
