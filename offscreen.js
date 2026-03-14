@@ -1,4 +1,4 @@
-console.log("[Copy URL Hotkeys][offscreen] loaded");
+console.log("[Chromium Hotkey Extension][offscreen] loaded");
 
 function copyWithExecCommand(text) {
   const textarea = document.createElement("textarea");
@@ -50,7 +50,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
     try {
       const method = await copyText(text);
-      console.log("[Copy URL Hotkeys][offscreen] copied text", {
+      console.log("[Chromium Hotkey Extension][offscreen] copied text", {
         length: String(text).length,
         method,
       });
@@ -58,7 +58,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     } catch (error) {
       const errorMessage =
         error && typeof error.message === "string" ? error.message : String(error);
-      console.error("[Copy URL Hotkeys][offscreen] copy failed", errorMessage);
+      console.error("[Chromium Hotkey Extension][offscreen] copy failed", errorMessage);
       sendResponse({ ok: false, error: errorMessage });
     }
   })();

@@ -6,7 +6,7 @@ const COMMAND_DUPLICATE_TAB = "duplicate-current-tab";
 let creatingOffscreenDocument = null;
 
 function log(...args) {
-  console.log("[Copy URL Hotkeys]", ...args);
+  console.log("[Chromium Hotkey Extension]", ...args);
 }
 
 function toErrorMessage(error) {
