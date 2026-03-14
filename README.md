@@ -1,4 +1,4 @@
-# Copy URL Hotkeys (Chromium Extension)
+# Chromium Hotkey Extension
 
 A Manifest V3 extension that copies the active tab URL (plain or Markdown) and duplicates tabs with keyboard shortcuts.
 
@@ -11,11 +11,11 @@ A Manifest V3 extension that copies the active tab URL (plain or Markdown) and d
   - macOS: `Command + Shift + M`
   - Windows/Linux: `Ctrl + Shift + M`
 - **Duplicate current tab**
-  - macOS: `Command + Shift + D`
-  - Windows/Linux: `Ctrl + Shift + D`
+  - macOS: `Command + D`
+  - Windows/Linux: `Ctrl + D`
 
 > Shortcut defaults are only applied on install. If this extension was already installed, update shortcuts in `chrome://extensions/shortcuts`.
-> On some Chromium builds, `Cmd/Ctrl + Shift + D` may be reserved by “Bookmark all tabs”, so remap it in the shortcuts page if needed.
+> On some Chromium builds, `Cmd/Ctrl + D` may be reserved by “Bookmark this tab/page”, so remap it in the shortcuts page if needed.
 
 ## Markdown behavior
 
@@ -31,22 +31,22 @@ A Manifest V3 extension that copies the active tab URL (plain or Markdown) and d
 2. Turn on **Developer mode**
 3. Click **Load unpacked**
 4. Select this folder:
-   - `/Users/luan/projects/chromium-copy-url-hotkey-extension`
+   - `/Users/luan/projects/chromium-hotkey-extension`
 
 ## Configure shortcuts
 
 1. Open `chrome://extensions/shortcuts`
-2. Find **Copy URL Hotkeys**
+2. Find **Chromium Hotkey Extension**
 3. Set:
    - **Copy the current tab URL** → `Command + Shift + C`
    - **Copy the current tab as a Markdown link** → `Command + Shift + M`
-   - **Duplicate the current tab** → `Command + Shift + D`
+   - **Duplicate the current tab** → `Command + D`
 
 ## Troubleshooting
 
 1. In `chrome://extensions`, click **Reload** on this extension.
 2. Click **Service worker** → **Inspect**.
-3. You should see logs starting with `[Copy URL Hotkeys]`.
+3. You should see logs starting with `[Chromium Hotkey Extension]`.
 4. If shortcuts do not fire, verify they are not shown as `<unassigned>` in `chrome://extensions/shortcuts`.
 
 ## Notes
