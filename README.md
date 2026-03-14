@@ -1,6 +1,6 @@
 # Chromium Hotkey Extension
 
-A Manifest V3 extension that copies the active tab URL (plain or Markdown), duplicates tabs, and cycles through recently visited tabs with keyboard shortcuts.
+A Manifest V3 extension that copies the active tab URL (plain or Markdown), duplicates tabs, jumps to adjacent tabs, and cycles through recently visited tabs with keyboard shortcuts.
 
 ## Default shortcuts
 
@@ -13,12 +13,18 @@ A Manifest V3 extension that copies the active tab URL (plain or Markdown), dupl
 - **Duplicate current tab**
   - macOS: `Command + D`
   - Windows/Linux: `Ctrl + D`
+- **Focus tab above (vim `k`)**
+  - macOS: `Command + K`
+  - Windows/Linux: `Ctrl + K`
+- **Focus tab below (vim `j`)**
+  - macOS: `Command + J`
+  - Windows/Linux: `Ctrl + J`
 - **Toggle/cycle recent tabs (last 10)**
   - macOS: `Command + Shift + Y`
   - Windows/Linux: `Ctrl + Shift + Y`
 
 > Shortcut defaults are only applied on install. If this extension was already installed, update shortcuts in `chrome://extensions/shortcuts`.
-> On some Chromium builds, `Cmd/Ctrl + D` may be reserved by “Bookmark this tab/page”, so remap it in the shortcuts page if needed.
+> On some Chromium builds, `Cmd/Ctrl + D` may be reserved by “Bookmark this tab/page”, and `Cmd/Ctrl + J` or `Cmd/Ctrl + K` may be reserved by browser actions, so remap them in the shortcuts page if needed.
 > `Ctrl + Tab` is often browser-reserved; if your Chromium build doesn't allow assigning it, keep the default `Cmd/Ctrl + Shift + Y` or pick another shortcut in the shortcuts page.
 
 ## Markdown behavior
@@ -28,6 +34,12 @@ A Manifest V3 extension that copies the active tab URL (plain or Markdown), dupl
 - GitHub code blob pages (branch/tag/commit refs): `[path/after/ref#Lx](full-url)`
   - Example (commit + line): `[app/controllers/application_controller/application_layout_features.rb#L23](https://github.com/github/github/blob/d7ae0fc0fff82fa669ca96e7737cc773ce3a3ac6/app/controllers/application_controller/application_layout_features.rb#L23)`
   - Example (master): `[app/controllers/application_controller/application_layout_features.rb](https://github.com/github/github/blob/master/app/controllers/application_controller/application_layout_features.rb)`
+
+## Adjacent-tab behavior (vim motions)
+
+- `Cmd/Ctrl + K` moves to the tab above (previous tab in strip order).
+- `Cmd/Ctrl + J` moves to the tab below (next tab in strip order).
+- Wraps around at the edges (first ↔ last tab).
 
 ## Recent-tab toggle behavior
 
@@ -52,6 +64,8 @@ A Manifest V3 extension that copies the active tab URL (plain or Markdown), dupl
    - **Copy the current tab URL** → `Command + Shift + C`
    - **Copy the current tab as a Markdown link** → `Command + Shift + M`
    - **Duplicate the current tab** → `Command + D`
+   - **Focus the tab above the current tab** → `Command + K`
+   - **Focus the tab below the current tab** → `Command + J`
    - **Toggle/cycle through the last 10 visited tabs** → `Command + Shift + Y` (or `Control + Tab` if your Chromium build allows it)
 
 ## Troubleshooting
